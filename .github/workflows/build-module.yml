@@ -13,7 +13,7 @@ jobs:
       matrix:
         build_env:
           - tag: "25.12.5"
-            pkgarch: mipsel
+            pkgarch: mipsel_24kc
             target: ramips
             subtarget: mt7621
             vermagic: "35fb64ea09ee15c2f267bd5436b7f178"
