@@ -101,15 +101,35 @@ jobs:
 
           make V=s package/amneziawg-tools/{clean,download,prepare}
           make V=s package/amneziawg-tools/compile
-
+      
+      - name: Debug outputs
+        run: find bin -name '*amneziawg*' -o -name '*kmod-amneziawg*'
+        
       - name: Prepare artifacts
         run: |
-          tag_name=${{  github.ref_name }}
+          tag_name=${{ github.ref_name }}
           mkdir -p awgrelease
           postfix="${tag_name}_v${{ matrix.build_env.tag }}_${{ matrix.build_env.pkgarch}}_${{ matrix.build_env.target}}_${{ matrix.build_env.subtarget}}"
-          cp bin/packages/${{ matrix.build_env.pkgarch }}/awgopenwrt/amneziawg-tools_*.ipk awgrelease/amneziawg-tools_${postfix}.ipk
-          cp bin/packages/${{ matrix.build_env.pkgarch }}/awgopenwrt/luci-app-amneziawg_*.ipk awgrelease/luci-app-amneziawg_${postfix}.ipk
-          cp bin/targets/${{ matrix.build_env.target}}/${{ matrix.build_env.subtarget}}/packages/kmod-amneziawg_*.ipk awgrelease/kmod-amneziawg_${postfix}.ipk
+
+          copy_pkg() {
+            local name="$1"
+            local f
+            f=$(find bin -type f \( -name "${name}[-_]*.apk" -o -name "${name}[-_]*.ipk" \) | head -n1)
+            [ -n "$f" ] || { echo "not found: $name"; return 1; }
+            ext="${f##*.}"
+            cp "$f" "awgrelease/${name}_${postfix}.${ext}"
+          }
+
+          copy_pkg amneziawg-tools
+          copy_pkg luci-app-amneziawg
+          copy_pkg kmod-amneziawg
+
+      - name: Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            awgrelease/*.apk
+            awgrelease/*.ipk
 
       - name: Release
         uses: softprops/action-gh-release@v1
