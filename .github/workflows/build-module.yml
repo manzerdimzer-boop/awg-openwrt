@@ -130,9 +130,3 @@ jobs:
           files: |
             awgrelease/*.apk
             awgrelease/*.ipk
-
-      - name: Release
-        uses: softprops/action-gh-release@v1
-        with:
-          files: awgrelease/*.ipk
-
