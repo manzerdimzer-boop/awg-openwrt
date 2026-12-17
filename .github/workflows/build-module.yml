@@ -104,6 +104,11 @@ jobs:
       
       - name: Debug outputs
         run: find bin -name '*amneziawg*' -o -name '*kmod-amneziawg*'
+
+      - name: Debug kmod
+        run: |
+          find bin build_dir staging_dir -iname '*amneziawg*' 2>/dev/null | head -50
+          ls bin/targets/${{ matrix.build_env.target }}/${{ matrix.build_env.subtarget }}/packages 2>/dev/null | head
         
       - name: Prepare artifacts
         run: |
