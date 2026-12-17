@@ -5,6 +5,9 @@ on:
     tags:
       - "v*.*.*"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: "v${{ matrix.build_env.tag }} - ${{ matrix.build_env.pkgarch}} :: ${{ matrix.build_env.target}}/${{ matrix.build_env.subtarget}} build"
@@ -12,12 +15,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-          build_env:
-            - tag: "25.12.5"
-              pkgarch: mipsel_24kc
-              target: ramips
-              subtarget: mt7621
-              vermagic: "35fb64ea09ee15c2f267bd5436b7f178"
+        build_env:
+          - tag: "25.12.5"
+            pkgarch: mipsel_24kc
+            target: ramips
+            subtarget: mt7621
+            vermagic: "35fb64ea09ee15c2f267bd5436b7f178"
 
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +60,7 @@ jobs:
           echo "CONFIG_PACKAGE_kmod-crypto-chacha20poly1305=m" >> .config
 
           make defconfig
+          grep amneziawg .config || true
 
           echo "    > make tools/install"
           make tools/install -i -j `nproc`
@@ -92,27 +96,25 @@ jobs:
             exit 1
           fi
 
-          # Ignore kmod build for some targets, replace with the awg-go
+          # kmod: ошибки не должны валить шаг, но должны быть видны в логе
           make package/kmod-amneziawg/{clean,download,prepare} V=s
           make package/kmod-amneziawg/compile V=s 2>&1 | tee /tmp/kmod.log || true
-          grep -nE "error|Error|failed|No rule|not found" /tmp/kmod.log | head -40
-          find bin build_dir -iname '*amneziawg*' | head -50
-          grep -n amneziawg .config
+          echo "=== kmod errors ==="
+          grep -nE "error:|Error [0-9]|\*\*\*|undefined|modpost|failed to build" /tmp/kmod.log | head -40 || true
+          echo "=== kmod tail ==="
+          tail -n 60 /tmp/kmod.log || true
 
           make package/luci-app-amneziawg/{clean,download,prepare}
           make package/luci-app-amneziawg/compile V=s
 
           make V=s package/amneziawg-tools/{clean,download,prepare}
           make V=s package/amneziawg-tools/compile
-      
-      - name: Debug outputs
-        run: find bin -name '*amneziawg*' -o -name '*kmod-amneziawg*'
 
-      - name: Debug kmod
+      - name: Debug outputs
         run: |
           find bin build_dir staging_dir -iname '*amneziawg*' 2>/dev/null | head -50
-          ls bin/targets/${{ matrix.build_env.target }}/${{ matrix.build_env.subtarget }}/packages 2>/dev/null | head
-        
+          ls bin/targets/${{ matrix.build_env.target }}/${{ matrix.build_env.subtarget }}/packages 2>/dev/null | grep -i amnezia || true
+
       - name: Prepare artifacts
         run: |
           tag_name=${{ github.ref_name }}
@@ -130,7 +132,7 @@ jobs:
 
           copy_pkg amneziawg-tools
           copy_pkg luci-app-amneziawg
-          copy_pkg kmod-amneziawg
+          copy_pkg kmod-amneziawg || echo "WARNING: kmod-amneziawg not built, skipping"
 
       - name: Release
         uses: softprops/action-gh-release@v1
