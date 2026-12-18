@@ -96,8 +96,15 @@ jobs:
             exit 1
           fi
 
-          # kmod: ошибки не должны валить шаг, но должны быть видны в логе
+          # kmod: ошибки не валят шаг, но видны в логе
           make package/kmod-amneziawg/{clean,download,prepare} V=s
+
+          # fix: функция в send.c без static ломает сборку с -Werror=missing-prototypes
+          KSRC=$(echo build_dir/target-*/linux-*/kmod-amneziawg)
+          grep -n "wg_get_random_u32_inclusive" $KSRC/send.c | head -5
+          sed -i -E 's/^(u32|int|unsigned int) (wg_get_random_u32_inclusive\()/static \1 \2/' $KSRC/send.c
+          grep -n "wg_get_random_u32_inclusive" $KSRC/send.c | head -5
+
           make package/kmod-amneziawg/compile V=s 2>&1 | tee /tmp/kmod.log || true
           echo "=== kmod errors ==="
           grep -nE "error:|Error [0-9]|\*\*\*|undefined|modpost|failed to build" /tmp/kmod.log | head -40 || true
